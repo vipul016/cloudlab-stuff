@@ -1,0 +1,107 @@
+# Update Ubuntu package lists
+
+sudo apt update
+sudo apt upgrade -y
+
+# Install Git and Nginx
+
+sudo apt install git nginx -y
+
+# Install modern Node.js (v20) via NodeSource
+
+curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+sudo apt install -y nodejs
+
+# Install PM2 globally to keep the backend running forever
+
+sudo npm install -g pm2
+
+# Clone your repository
+
+git clone YOUR_REPO_URL
+cd YOUR_PROJECT_FOLDER/backend
+
+# Install backend dependencies
+
+npm install
+
+# Start the backend with PM2
+
+pm2 start server.js --name backend
+
+# Ensure PM2 restarts your app automatically if the AWS server reboots
+
+pm2 save
+sudo env PATH=$PATH:/usr/bin /usr/lib/node_modules/pm2/bin/pm2 startup systemd -u ubuntu --hp /home/ubuntu
+
+# Navigate to your frontend directory
+
+cd ../todo-frontend
+
+# Install frontend dependencies
+
+npm install
+
+# Compile the React/Vite code into static files
+
+npm run build
+
+# Clear out the default Nginx placeholder page
+
+sudo rm -rf /var/www/html/*
+
+# Copy your freshly built files to the Nginx public folder
+
+sudo cp -r dist/* /var/www/html/
+
+# Open the Nginx configuration file
+
+sudo nano /etc/nginx/sites-available/default
+
+server {
+listen 80 default_server;
+listen [::]:80 default_server;
+
+```
+# Serve the static React Frontend
+root /var/www/html;
+index index.html index.htm index.nginx-debian.html;
+server_name _;
+
+# Handle React Router (prevents 404s on refresh)
+location / {
+    try_files $uri $uri/ /index.html;
+}
+
+# Reverse Proxy: Forward /api/ requests to the Node.js Backend
+# (Notice there is NO trailing slash after 5001)
+location /api/ {
+    proxy_pass <http://localhost:5001>;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection 'upgrade';
+    proxy_set_header Host $host;
+    proxy_cache_bypass $http_upgrade;
+}
+```
+
+}
+
+# Test the configuration for typos
+
+sudo nginx -t
+
+# Restart Nginx to apply the changes
+
+sudo systemctl restart nginx
+
+### Phase 5: The AWS Firewall
+
+The final, crucial step outside of the terminal:
+
+1. Go to your **AWS EC2 Console**.
+2. Go to **Security Groups** for your instance.
+3. Edit **Inbound Rules**.
+4. Add a rule for **HTTP** (Port 80) with the source **0.0.0.0/0**.
+
+Once you follow these steps, your app will be live, robust, and ready for the w
